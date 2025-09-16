@@ -1,0 +1,234 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+     font-family: Arial, sans-serif;
+     font-size:20px;
+    font-weight: bold;
+  }
+
+  body, html {
+    height: 100%;
+    width: 100%;
+  }
+
+  .container {
+    display: flex;
+    height: 100vh;
+    width: 100%;
+  }
+
+ 
+  .left {
+    flex: 1;
+    background-image: url("../images/17.jpg");
+    background-size: cover;
+    background-position: center;
+  }
+
+
+  .right {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center; 
+    justify-content: center; 
+    background-color: rgba(255,255,255,0.95);
+    padding: 20px;
+    position: relative;
+  }
+
+  
+   header {
+    height: 8%;
+    width: 100%;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    background-color: rgb(0, 0, 0);
+}
+.last_header {
+    padding-left: 10px;
+    width: 80%;
+    display: flex;
+    justify-content: space-around;
+}
+header div ul li {
+    list-style: none;
+    display: inline-block;
+    padding-left: 50px;
+    color: white;
+}
+.last_header ul li:hover {
+    color:rgb(111, 78, 55);
+
+    cursor: pointer;
+}
+.first_header {
+    width: 20%;
+    color: white;
+    display: flex;
+}
+.first_header h1 {
+    font-size: 30px;
+    font-weight: bold;
+    padding-left: 40px;
+}
+.gray-text {
+    color: rgb(103, 61, 29);
+   font-size: larger;
+}
+header ul li a {
+    text-decoration: none; 
+    color: inherit;        
+}
+
+
+  .container{
+    height: 80%;
+   
+  }
+  .contact-box {
+ background:rgb(182, 125, 82) ;
+    padding: 30px;
+    border-radius: 12px;
+    width: 80%;
+    max-width: 400px;
+    color: white;
+    text-align: center;
+  
+    z-index: 1; 
+  }
+
+  .contact-box h1 {
+    margin-bottom: 20px;
+    color: rgb(255, 255, 255);
+  }
+
+  .contact-box input, 
+  .contact-box textarea, 
+  .contact-box button {
+    width: 100%;
+    margin: 10px 0;
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+    font-size: 16px;
+  }
+
+  .contact-box button {
+    background-color: rgb(111,78,55);
+    color: white;
+    border: none;
+    cursor: pointer;
+    transition: 0.3s;
+  }
+
+  .contact-box button:hover {
+    background-color: rgb(160,109,73);
+  }
+  .menu-toggle {
+  display: none; 
+  font-size: 28px;
+  margin-left: 15px;
+  cursor: pointer;
+  color: white;
+}
+    footer {
+      height: 12%;
+      
+      color: rgb(210, 200, 190);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 40px;
+      font-family: Arial, sans-serif;
+      background-color: black;
+    }
+
+
+    .social-icons {
+      display: grid;
+      grid-template-columns: repeat(2, auto); 
+      grid-template-rows: repeat(3, auto);    
+      gap: 8px 30px;
+    }
+
+    .social-icons a {
+      display: flex;
+      align-items: center;
+      color: rgb(210, 200, 190);
+      font-size: 13px;
+      text-decoration: none;
+      transition: color 0.3s;
+    }
+
+    .social-icons a i {
+      font-size: 18px;
+      margin-right: 8px;
+      color: rgb(111, 78, 55); 
+    }
+
+    .social-icons a span {
+      font-size: 12px;
+      color: rgb(210, 200, 190);
+    }
+
+    .social-icons a:hover i {
+      color: rgb(200, 150, 100); 
+    }
+
+    .footer-info {
+      text-align: center;
+      flex: 1;
+      font-size: 12px;
+    }
+
+    .footer-info h3 {
+      margin: 0;
+      font-size: 14px;
+      color: rgb(111, 78, 55); 
+    }
+
+    .footer-info p {
+      margin: 2px 0;
+      color: rgb(210, 200, 190);
+    }
+
+
+    .right-side {
+      text-align: right;
+      font-size: 12px;
+    }
+
+    .send {
+      display: inline-block;
+      background: rgb(111, 78, 55); 
+      color: white;
+      padding: 4px 10px;
+      border-radius: 5px;
+      text-decoration: none;
+      cursor: pointer;
+      font-size: 12px;
+      margin-top: 3px;
+      transition: background 0.3s;
+    }
+
+    .send:hover {
+      background: rgb(200, 150, 100);
+    }
+ 
+/* موبايل */
+@media (max-width: 1250px) {
+  .last_header {
+    display: none; 
+  }
+
+  .menu-toggle {
+    display: block;
+  }
+  .par p{
+    display: none;
+  }
+}
