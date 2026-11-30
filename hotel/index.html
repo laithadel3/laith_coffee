@@ -1,0 +1,739 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مرسى · فندق وأجنحة</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="مرسى: اختر دورك في البرج، وادخل الجناح من الزجاج في جولة تفاعلية.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=El+Messiri:wght@500;600;700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600&family=Marcellus&display=swap">
+<style>
+/* Layout: one cinematic stage. Tower view is a fixed full-bleed render with a floor
+   picker; entering plays the fly-in, then page scroll scrubs the suite tour. */
+:root {
+  --ink: #0d1518;          /* dusk sea */
+  --ink-2: #16232a;        /* panels */
+  --sand: #efe5d6;         /* text */
+  --sand-dim: #c9bfb1;     /* secondary text */
+  --brass: #c9a26a;        /* accent */
+  --rose: #e8bba2;         /* cloud rose, highlights */
+  --line: rgba(239, 229, 214, 0.18);
+  --glass: rgba(13, 21, 24, 0.58);
+  --display: "El Messiri", "Noto Naskh Arabic", "Geeza Pro", serif;
+  --body: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+  --latin: "Marcellus", Georgia, "Times New Roman", serif;
+  --step--1: clamp(0.82rem, 0.78rem + 0.2vw, 0.9rem);
+  --step-0: clamp(0.98rem, 0.94rem + 0.2vw, 1.06rem);
+  --step-1: clamp(1.2rem, 1.1rem + 0.5vw, 1.45rem);
+  --step-2: clamp(1.6rem, 1.3rem + 1.3vw, 2.3rem);
+  --step-4: clamp(3.2rem, 2.2rem + 5vw, 6.6rem);
+  --gutter-l: max(16px, env(safe-area-inset-left, 0px));
+  --gutter-r: max(16px, env(safe-area-inset-right, 0px));
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--ink); color: var(--sand); }
+body {
+  font-family: var(--body);
+  font-size: var(--step-0);
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+}
+.app { direction: rtl; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
+[hidden] { display: none !important; }
+
+/* ---------- film canvas (fly-in + tour) ---------- */
+#film {
+  position: fixed; inset: 0; width: 100%; height: 100%;
+  display: block; background: var(--ink); z-index: 0;
+}
+
+/* ---------- top bar ---------- */
+.topbar {
+  position: fixed; inset: 0 0 auto 0; z-index: 30;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 18px);
+  padding-bottom: 18px;
+  padding-left: calc(var(--gutter-l) + 1vw);
+  padding-right: calc(var(--gutter-r) + 1vw);
+  pointer-events: none;
+}
+.topbar > * { pointer-events: auto; }
+body[data-state="tour"] .topbar { background: linear-gradient(180deg, rgba(13, 21, 24, 0.82), rgba(13, 21, 24, 0)); }
+.tour-ui.away { opacity: 0; transform: translateY(12px); }
+.tour-ui { transition: opacity .3s, transform .3s; }
+.mark { display: flex; align-items: baseline; gap: 12px; text-decoration: none; color: var(--sand); }
+.mark b { font-family: var(--display); font-weight: 700; font-size: 1.7rem; line-height: 1; }
+.mark span {
+  font-family: var(--latin); font-size: 0.72rem; letter-spacing: 0.32em;
+  color: var(--sand-dim); direction: ltr; white-space: nowrap;
+}
+.top-actions { display: flex; gap: 10px; align-items: center; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border-radius: 999px; padding: 10px 20px; border: 1px solid var(--line);
+  background: var(--glass); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  color: var(--sand); font-size: var(--step--1); font-weight: 500; text-decoration: none;
+  transition: background .2s, border-color .2s, transform .2s;
+}
+.btn:hover { border-color: var(--brass); }
+.btn.solid { background: var(--brass); border-color: var(--brass); color: #1d1408; }
+.btn.solid:hover { background: var(--rose); border-color: var(--rose); }
+
+/* ---------- tower view ---------- */
+#tower { position: fixed; inset: 0; z-index: 10; overflow: hidden; }
+.stage { position: absolute; transform-origin: 50% 50%; will-change: transform, opacity; }
+.stage img, .stage svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.stage img { object-fit: fill; user-select: none; -webkit-user-drag: none; }
+.floors path {
+  fill: transparent; stroke: transparent; stroke-width: 1.4px; vector-effect: non-scaling-stroke;
+  cursor: pointer; transition: fill .25s, stroke .25s;
+}
+.floors path.on { fill: url(#floorGlow); stroke: rgba(255, 226, 184, 0.95); }
+.floors path.suite:not(.on) { stroke: rgba(255, 226, 184, 0.35); stroke-dasharray: 3 5; }
+.shade {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(60% 55% at 92% 34%, rgba(10, 16, 19, 0.62) 0%, rgba(10, 16, 19, 0) 70%),
+    linear-gradient(0deg, rgba(10, 16, 19, 0.55) 0%, rgba(10, 16, 19, 0) 30%),
+    linear-gradient(180deg, rgba(10, 16, 19, 0.45) 0%, rgba(10, 16, 19, 0) 16%);
+}
+
+.hero-copy {
+  position: absolute; z-index: 2; text-shadow: 0 1px 18px rgba(8, 12, 14, 0.55);
+  top: calc(env(safe-area-inset-top, 0px) + 22vh);
+  right: calc(var(--gutter-r) + 4vw);
+  max-width: min(30rem, 88vw);
+  pointer-events: none;
+}
+.eyebrow {
+  font-size: var(--step--1); letter-spacing: 0.04em; color: var(--rose);
+  display: flex; align-items: center; gap: 10px; margin: 0 0 14px;
+}
+.eyebrow::before { content: ""; width: 34px; height: 1px; background: var(--rose); }
+.hero-copy h1 {
+  font-family: var(--display); font-weight: 700; font-size: var(--step-4);
+  line-height: 1; margin: 0; text-wrap: balance;
+}
+.hero-copy h1 small {
+  display: block; margin-top: 14px; font-family: var(--latin); font-weight: 400;
+  font-size: 0.17em; letter-spacing: 0.5em; color: var(--sand-dim); direction: ltr; text-align: right;
+}
+.hero-copy p { margin: 22px 0 0; color: var(--sand); font-size: var(--step-1); line-height: 1.6; max-width: 24rem; }
+
+.floor-card {
+  position: absolute; z-index: 3;
+  left: calc(var(--gutter-l) + 3vw); top: 50%; transform: translateY(-40%);
+  width: min(19rem, 90vw);
+  padding: 22px 22px 20px;
+  border: 1px solid var(--line); border-radius: 22px;
+  background: var(--glass); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  display: grid; gap: 14px;
+}
+.fc-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fc-label { font-size: var(--step--1); color: var(--sand-dim); margin: 0; }
+.stepper { display: flex; gap: 6px; }
+.stepper button {
+  width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line);
+  background: transparent; display: grid; place-items: center; padding: 0;
+}
+.stepper button:hover { border-color: var(--brass); }
+.stepper svg { width: 14px; height: 14px; stroke: var(--sand); fill: none; stroke-width: 1.8; }
+.fc-num {
+  font-family: var(--latin); font-size: clamp(4rem, 3rem + 3vw, 5.6rem); line-height: 0.9;
+  color: var(--sand); font-variant-numeric: tabular-nums; direction: ltr; text-align: right;
+}
+.fc-type { margin: 0; font-family: var(--display); font-size: var(--step-1); font-weight: 600; color: var(--rose); }
+.fc-meta { margin: 0; color: var(--sand-dim); font-size: var(--step--1); line-height: 1.6; }
+.fc-meta bdi { font-variant-numeric: tabular-nums; }
+.fc-enter { width: 100%; padding-block: 13px; font-size: var(--step-0); }
+.fc-note { margin: 0; color: var(--sand-dim); font-size: 0.78rem; line-height: 1.55; }
+
+.hint {
+  position: absolute; z-index: 2; bottom: calc(env(safe-area-inset-bottom, 0px) + 26px);
+  right: 50%; transform: translateX(50%);
+  font-size: var(--step--1); color: var(--sand-dim); display: flex; align-items: center; gap: 10px;
+  pointer-events: none; white-space: nowrap;
+}
+.hint i { width: 8px; height: 8px; border-radius: 50%; background: var(--brass); box-shadow: 0 0 0 0 rgba(201, 162, 106, .6); animation: ping 2.2s infinite; }
+@keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(201, 162, 106, .6); } 80%, 100% { box-shadow: 0 0 0 12px rgba(201, 162, 106, 0); } }
+
+/* ---------- fly-in badge ---------- */
+.fly-badge {
+  position: fixed; z-index: 25; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 34px);
+  transform: translateX(-50%);
+  padding: 10px 18px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--glass); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  font-size: var(--step--1); white-space: nowrap;
+}
+
+/* ---------- tour ---------- */
+#tour { position: relative; z-index: 5; }
+.tour-ui {
+  position: fixed; z-index: 20; inset: auto 0 0 0;
+  display: flex; justify-content: center;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+  padding-left: var(--gutter-l); padding-right: var(--gutter-r);
+  pointer-events: none;
+}
+.rooms-nav {
+  pointer-events: auto; display: flex; gap: 4px; padding: 5px;
+  border-radius: 999px; border: 1px solid var(--line);
+  background: var(--glass); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+}
+.rooms-nav button {
+  border: 0; background: transparent; border-radius: 999px; padding: 8px 16px;
+  font-size: var(--step--1); color: var(--sand-dim); position: relative; overflow: hidden;
+}
+.rooms-nav button[aria-current="true"] { color: #1d1408; background: var(--brass); }
+.room { position: relative; height: 230vh; }
+.room:first-child { height: 200vh; }
+.room-card {
+  position: sticky; top: calc(env(safe-area-inset-top, 0px) + 20vh);
+  margin-right: calc(var(--gutter-r) + 4vw); margin-left: var(--gutter-l);
+  width: min(25rem, calc(100vw - 32px));
+  padding: 26px 26px 22px; border-radius: 22px; border: 1px solid var(--line);
+  background: var(--glass); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.room-card .idx {
+  font-family: var(--latin); color: var(--brass); font-size: 0.8rem; letter-spacing: 0.3em;
+  direction: ltr; text-align: right; margin: 0 0 6px;
+}
+.room-card h2 { font-family: var(--display); font-size: var(--step-2); font-weight: 700; margin: 0 0 10px; line-height: 1.2; }
+.room-card p { margin: 0 0 18px; color: var(--sand-dim); }
+.specs { list-style: none; margin: 0; padding: 14px 0 0; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+.specs li { display: flex; justify-content: space-between; gap: 16px; font-size: var(--step--1); }
+.specs li span { color: var(--sand-dim); }
+.specs li b { font-weight: 500; font-variant-numeric: tabular-nums; }
+
+/* ---------- booking ---------- */
+#book {
+  position: relative; z-index: 6; background: var(--ink);
+  padding-block: 14vh 18vh;
+  padding-left: var(--gutter-l); padding-right: var(--gutter-r);
+  border-top: 1px solid var(--line);
+}
+.book-wrap { max-width: 64rem; margin: 0 auto; display: grid; grid-template-columns: 1fr 1.15fr; gap: clamp(28px, 6vw, 80px); align-items: start; }
+.book-wrap > * { min-width: 0; }
+.book-intro h2 { font-family: var(--display); font-size: var(--step-2); margin: 0 0 12px; line-height: 1.25; text-wrap: balance; }
+.book-intro p { color: var(--sand-dim); margin: 0 0 22px; max-width: 30rem; }
+.rate { display: flex; align-items: baseline; gap: 10px; padding: 16px 0; border-block: 1px solid var(--line); }
+.rate b { font-family: var(--latin); font-size: 2.2rem; color: var(--brass); font-weight: 400; direction: ltr; }
+.rate span { color: var(--sand-dim); font-size: var(--step--1); }
+form.book { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.field { display: grid; gap: 6px; min-width: 0; }
+.field.full { grid-column: 1 / -1; }
+.field label { font-size: var(--step--1); color: var(--sand-dim); }
+.field input, .field select {
+  width: 100%; min-width: 0; padding: 12px 14px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--ink-2);
+}
+.field input:focus, .field select:focus { border-color: var(--brass); outline: none; }
+form.book .btn { grid-column: 1 / -1; padding-block: 14px; font-size: var(--step-0); }
+.form-msg { grid-column: 1 / -1; margin: 0; color: var(--sand-dim); font-size: var(--step--1); }
+.summary { grid-column: 1 / -1; border: 1px solid var(--brass); border-radius: 16px; padding: 18px; }
+.summary h3 { margin: 0 0 8px; font-family: var(--display); color: var(--rose); }
+.summary p { margin: 0; color: var(--sand-dim); }
+footer.foot { margin-top: 12vh; text-align: center; color: var(--sand-dim); font-size: 0.8rem; }
+
+/* ---------- states ---------- */
+body[data-state="tower"] #tour, body[data-state="tower"] #book,
+body[data-state="flying"] #tour, body[data-state="flying"] #book { display: none; }
+body[data-state="tour"] #tower { visibility: hidden; pointer-events: none; }
+body:not([data-state="tour"]) .tour-ui, body:not([data-state="tour"]) .tour-only { display: none; }
+body[data-state="tour"] .tower-only { display: none; }
+body[data-state="flying"] .hero-copy, body[data-state="flying"] .floor-card, body[data-state="flying"] .hint { opacity: 0; transition: opacity .35s; }
+
+/* ---------- loading ---------- */
+.loader {
+  position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: var(--ink);
+  transition: opacity .6s;
+}
+.loader.done { opacity: 0; pointer-events: none; }
+.loader b { font-family: var(--display); font-size: 2.4rem; }
+
+@media (max-width: 760px) {
+  .mark span { display: none; }
+  .hero-copy { top: calc(env(safe-area-inset-top, 0px) + 84px); right: var(--gutter-r); left: var(--gutter-l); }
+  .hero-copy p { font-size: var(--step-0); margin-top: 12px; }
+  .floor-card {
+    top: auto; transform: none; left: var(--gutter-l); right: var(--gutter-r); width: auto;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+    grid-template-columns: auto 1fr; align-items: center; gap: 8px 16px; padding: 16px;
+  }
+  .floor-card .fc-head { grid-column: 1 / -1; }
+  .fc-num { font-size: 3.4rem; grid-row: span 2; }
+  .fc-enter, .fc-note { grid-column: 1 / -1; }
+  .hint { display: none; }
+  .room-card { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 78px); position: sticky; margin-bottom: 78px; }
+  .room { display: flex; flex-direction: column; justify-content: flex-end; }
+  .book-wrap { grid-template-columns: 1fr; }
+  form.book { grid-template-columns: 1fr; }
+  #tourBtn { display: none; }
+  .hero-copy h1 { font-size: 3rem; }
+  .hero-copy .eyebrow { margin-bottom: 8px; }
+  .shade {
+    background:
+      linear-gradient(180deg, rgba(10, 16, 19, 0.78) 0%, rgba(10, 16, 19, 0) 30%),
+      linear-gradient(0deg, rgba(10, 16, 19, 0.7) 0%, rgba(10, 16, 19, 0) 34%);
+  }
+  .room-card { padding: 18px 18px 14px; }
+  .room-card h2 { margin-bottom: 4px; }
+  .room-card p { font-size: 0.92rem; margin-bottom: 12px; line-height: 1.6; }
+  .specs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-top: 10px; }
+  .specs li { flex-direction: column; gap: 0; font-size: 0.78rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hint i { animation: none; }
+  * { transition-duration: 0.01ms !important; }
+}
+</style>
+</head>
+<body data-state="tower">
+<div class="app">
+  <canvas id="film" aria-hidden="true"></canvas>
+
+  <header class="topbar">
+    <a class="mark" href="#" id="home" aria-label="مرسى، العودة للبرج"><b>مرسى</b><span>MARSA HOTEL</span></a>
+    <nav class="top-actions">
+      <button class="btn tour-only" id="backBtn" type="button">العودة للبرج</button>
+      <button class="btn tower-only" id="tourBtn" type="button">جولة الجناح</button>
+      <a class="btn solid" href="#book" id="bookTop">احجز</a>
+    </nav>
+  </header>
+
+  <section id="tower" aria-label="البرج: اختر الدور">
+    <div class="stage" id="stage">
+      <img id="heroImg" src="assets/hero.webp" width="1920" height="1080" fetchpriority="high"
+           alt="برج فندق مرسى على البحر وقت الغروب، شرفاته منحنية ونوافذه مضيئة">
+      <svg class="floors" id="floorsSvg" viewBox="0 0 1920 1080" preserveAspectRatio="none" role="group" aria-label="أدوار البرج">
+        <defs>
+          <linearGradient id="floorGlow" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stop-color="#ffd9a6" stop-opacity="0.05"/>
+            <stop offset="0.5" stop-color="#ffd9a6" stop-opacity="0.42"/>
+            <stop offset="1" stop-color="#ffd9a6" stop-opacity="0.08"/>
+          </linearGradient>
+        </defs>
+      </svg>
+      <div class="shade"></div>
+    </div>
+
+    <div class="hero-copy">
+      <p class="eyebrow">فندق وأجنحة على البحر</p>
+      <h1>مرسى<small>HOTEL &amp; RESIDENCES</small></h1>
+      <p>اختر دورك من البرج، وادخل الجناح من الزجاج.</p>
+    </div>
+
+    <aside class="floor-card" aria-live="polite">
+      <div class="fc-head">
+        <p class="fc-label">الدور المختار</p>
+        <div class="stepper">
+          <button type="button" id="upBtn" aria-label="الدور الأعلى"><svg viewBox="0 0 16 16"><path d="M3 10l5-5 5 5"/></svg></button>
+          <button type="button" id="downBtn" aria-label="الدور الأدنى"><svg viewBox="0 0 16 16"><path d="M3 6l5 5 5-5"/></svg></button>
+        </div>
+      </div>
+      <div class="fc-num" id="fcNum">12</div>
+      <div>
+        <p class="fc-type" id="fcType">جناح بإطلالة بحرية</p>
+        <p class="fc-meta" id="fcMeta"></p>
+      </div>
+      <button class="btn solid fc-enter" id="enterBtn" type="button">ادخل الجناح</button>
+      <p class="fc-note">الجولة تعرض الجناح النموذجي في الدور 12، وكل الأدوار تفتح عليه.</p>
+    </aside>
+
+    <p class="hint"><i></i>مرّر على البرج لاختيار الدور، واضغط للدخول</p>
+  </section>
+
+  <div class="fly-badge" id="flyBadge" hidden></div>
+
+  <main id="tour" aria-label="جولة داخل الجناح">
+    <section class="room" data-room="0" id="room-living">
+      <article class="room-card">
+        <p class="idx">LIVING</p>
+        <h2>الصالة</h2>
+        <p>جلسة تواجه البحر مباشرة، جدار من خشب الجوز، وإضاءة دافئة مخفية في السقف.</p>
+        <ul class="specs">
+          <li><span>المساحة</span><b><bdi>56 م²</bdi></b></li>
+          <li><span>الجلسة</span><b>كنبة ثلاثية وكرسيان</b></li>
+          <li><span>الإطلالة</span><b>البحر، جهة الغرب</b></li>
+        </ul>
+      </article>
+    </section>
+    <section class="room" data-room="1" id="room-bedroom">
+      <article class="room-card">
+        <p class="idx">BEDROOM</p>
+        <h2>غرفة النوم</h2>
+        <p>سرير كينج بلوح رأس مبطّن، ستائر شفافة، وإضاءة جانبية هادئة للقراءة.</p>
+        <ul class="specs">
+          <li><span>المساحة</span><b><bdi>49 م²</bdi></b></li>
+          <li><span>السرير</span><b><bdi>200 × 215 سم</bdi></b></li>
+          <li><span>الإطلالة</span><b>البحر من السرير</b></li>
+        </ul>
+      </article>
+    </section>
+    <section class="room" data-room="2" id="room-bath">
+      <article class="room-card">
+        <p class="idx">BATH</p>
+        <h2>الحمام</h2>
+        <p>حوض استحمام قائم أمام زجاج من الأرض للسقف، ورخام فاتح على الأرض والجدران.</p>
+        <ul class="specs">
+          <li><span>المساحة</span><b><bdi>35 م²</bdi></b></li>
+          <li><span>الحوض</span><b>قائم بذاته</b></li>
+          <li><span>المغاسل</span><b>مغسلتان بمرآة مضيئة</b></li>
+        </ul>
+      </article>
+    </section>
+  </main>
+
+  <section id="book" aria-labelledby="bookTitle">
+    <div class="book-wrap">
+      <div class="book-intro">
+        <p class="eyebrow">الحجز</p>
+        <h2 id="bookTitle">احجز الجناح البحري</h2>
+        <p>جناح من غرفة نوم واحدة بمساحة 140 م²، فيه صالة وغرفة نوم وحمام، وكلها تطل على البحر.</p>
+        <div class="rate"><b>$420</b><span>لليلة، شامل الإفطار</span></div>
+      </div>
+      <form class="book" id="bookForm" novalidate>
+        <div class="field"><label for="checkIn">تاريخ الوصول</label><input id="checkIn" name="checkIn" type="date" required></div>
+        <div class="field"><label for="checkOut">تاريخ المغادرة</label><input id="checkOut" name="checkOut" type="date" required></div>
+        <div class="field"><label for="guests">عدد الضيوف</label>
+          <select id="guests" name="guests"><option>1</option><option selected>2</option><option>3</option></select></div>
+        <div class="field"><label for="floorSel">الدور</label><select id="floorSel" name="floor"></select></div>
+        <div class="field full"><label for="guestName">الاسم</label><input id="guestName" name="name" type="text" autocomplete="name" required></div>
+        <div class="field full"><label for="guestPhone">رقم الجوال</label><input id="guestPhone" name="phone" type="tel" autocomplete="tel" dir="ltr" required></div>
+        <button class="btn solid" type="submit">اعرض ملخص الحجز</button>
+        <p class="form-msg" id="formMsg">نموذج تجريبي: الطلب يظهر هنا ولا يُرسل لأي جهة حتى يُربط بواتساب أو بريد الفندق.</p>
+      </form>
+    </div>
+    <footer class="foot">مرسى · مشهد ثلاثي الأبعاد مبني في Blender</footer>
+  </section>
+
+  <div class="loader" id="loader"><b>مرسى</b></div>
+</div>
+
+<script id="floorsData" type="application/json">{"width":1920,"height":1080,"suite_floor":12,"floors":[{"floor":1,"poly":[[0.3294,0.76228],[0.3294,0.75929],[0.33127,0.73522],[0.33235,0.73437],[0.33432,0.73356],[0.3369,0.73281],[0.33996,0.73213],[0.34355,0.73154],[0.34773,0.73106],[0.35257,0.73071],[0.45926,0.72434],[0.46351,0.72412],[0.46765,0.72397],[0.47183,0.72386],[0.47623,0.7238],[0.48099,0.72382],[0.48595,0.72398],[0.49063,0.72436],[0.49441,0.72495],[0.49697,0.72573],[0.50341,0.72923],[0.508,0.7318],[0.50834,0.73281],[0.50834,0.7336],[0.50677,0.76088],[0.50656,0.76158],[0.50565,0.76229],[0.50397,0.76296],[0.50166,0.76359],[0.49889,0.76424],[0.49576,0.76493],[0.49213,0.76573],[0.48768,0.76663],[0.48179,0.76761],[0.47307,0.76869],[0.44435,0.7712],[0.41456,0.77355],[0.40416,0.77405],[0.39615,0.77421],[0.38946,0.77421],[0.38374,0.77416],[0.37873,0.77411],[0.37421,0.77405],[0.37002,0.77393],[0.36621,0.77368],[0.36289,0.77329],[0.36011,0.77278],[0.35196,0.77101],[0.34796,0.77013],[0.34069,0.76724],[0.33083,0.76329]]},{"floor":2,"poly":[[0.33127,0.73522],[0.33128,0.73225],[0.33354,0.70921],[0.33404,0.70852],[0.33522,0.70782],[0.33703,0.70713],[0.33952,0.70648],[0.3428,0.7059],[0.3469,0.70544],[0.35177,0.70512],[0.45503,0.70022],[0.45958,0.70004],[0.46373,0.69991],[0.47158,0.69968],[0.47579,0.69956],[0.4805,0.6995],[0.48557,0.69958],[0.49046,0.69985],[0.49452,0.70032],[0.4974,0.70097],[0.50467,0.70395],[0.50973,0.70616],[0.51049,0.70704],[0.51069,0.70776],[0.50834,0.7336],[0.5082,0.73429],[0.50775,0.73493],[0.50674,0.73553],[0.50504,0.73608],[0.50278,0.73658],[0.48694,0.73973],[0.48127,0.74064],[0.47273,0.74164],[0.44417,0.74391],[0.41456,0.74604],[0.40432,0.74657],[0.39644,0.74682],[0.38982,0.74694],[0.38404,0.747],[0.37883,0.74702],[0.37402,0.74695],[0.36961,0.74676],[0.36573,0.74642],[0.3626,0.74593],[0.34958,0.74292],[0.34249,0.74038],[0.3329,0.73694],[0.33139,0.73609]]},{"floor":3,"poly":[[0.33354,0.70921],[0.33355,0.70624],[0.33609,0.68322],[0.33616,0.68268],[0.33666,0.68211],[0.33776,0.68152],[0.3397,0.68093],[0.34262,0.6804],[0.34653,0.67997],[0.35131,0.67966],[0.44332,0.67604],[0.44978,0.67581],[0.45514,0.67568],[0.47532,0.67528],[0.47985,0.67519],[0.48482,0.67522],[0.4897,0.67541],[0.49387,0.67578],[0.49703,0.67629],[0.49951,0.67697],[0.50539,0.67875],[0.51113,0.68058],[0.51251,0.68132],[0.51313,0.68195],[0.51069,0.70776],[0.51041,0.70841],[0.50944,0.709],[0.50765,0.70953],[0.50513,0.70997],[0.48609,0.71287],[0.48052,0.71366],[0.47208,0.71453],[0.44365,0.71651],[0.41422,0.71841],[0.40421,0.71896],[0.39655,0.71929],[0.39007,0.71952],[0.38429,0.71969],[0.37892,0.71978],[0.37384,0.71975],[0.36914,0.71955],[0.36509,0.71917],[0.36196,0.71865],[0.35056,0.71581],[0.34395,0.71359],[0.33523,0.71061],[0.33388,0.70991]]},{"floor":4,"poly":[[0.33609,0.68322],[0.33609,0.68025],[0.3384,0.65639],[0.33897,0.65592],[0.34045,0.65543],[0.34303,0.65498],[0.34669,0.65461],[0.35127,0.65433],[0.35661,0.65412],[0.43385,0.65149],[0.44277,0.65123],[0.44947,0.65111],[0.47916,0.65085],[0.48385,0.65086],[0.4885,0.651],[0.49258,0.65127],[0.49591,0.65166],[0.49885,0.65217],[0.50542,0.65359],[0.51195,0.65506],[0.51409,0.65565],[0.51526,0.65617],[0.51527,0.65668],[0.51313,0.68195],[0.5129,0.68254],[0.51158,0.68308],[0.50914,0.68355],[0.5059,0.6839],[0.47969,0.68675],[0.47123,0.68745],[0.44288,0.68912],[0.41362,0.69074],[0.40385,0.69128],[0.39646,0.69165],[0.39018,0.69196],[0.38446,0.69221],[0.37899,0.69237],[0.37369,0.69239],[0.36871,0.69222],[0.3644,0.69187],[0.3611,0.69139],[0.35884,0.69085],[0.35071,0.68877],[0.34479,0.68687],[0.33932,0.68498],[0.33744,0.68432],[0.33645,0.68376]]},{"floor":5,"poly":[[0.33836,0.65683],[0.33837,0.65388],[0.34012,0.63067],[0.34042,0.63031],[0.34163,0.62995],[0.34396,0.6296],[0.34736,0.6293],[0.35167,0.62907],[0.35673,0.62888],[0.36255,0.6287],[0.40605,0.62744],[0.43307,0.62667],[0.44212,0.62649],[0.44902,0.62642],[0.47857,0.62643],[0.48283,0.62645],[0.48705,0.62656],[0.49086,0.62676],[0.49421,0.62703],[0.49752,0.62741],[0.50474,0.62848],[0.51495,0.63002],[0.51675,0.63043],[0.51711,0.63084],[0.51527,0.65668],[0.5138,0.65717],[0.51094,0.65757],[0.50718,0.65787],[0.47892,0.65995],[0.47033,0.66047],[0.38454,0.6646],[0.37905,0.6648],[0.3736,0.66486],[0.36839,0.66475],[0.3638,0.66447],[0.36018,0.66407],[0.35761,0.66362],[0.35573,0.66319],[0.3522,0.66234],[0.34999,0.6618],[0.34487,0.66021],[0.34025,0.65864],[0.33915,0.65809],[0.33871,0.65765],[0.33851,0.65724]]},{"floor":6,"poly":[[0.33978,0.60609],[0.34021,0.60577],[0.34184,0.60469],[0.34302,0.60444],[0.34524,0.60421],[0.34844,0.60401],[0.35247,0.60383],[0.3572,0.60367],[0.36267,0.60352],[0.36928,0.60334],[0.37821,0.60312],[0.40546,0.60252],[0.43238,0.60197],[0.44148,0.60184],[0.44852,0.60181],[0.45448,0.60183],[0.47819,0.60194],[0.48196,0.60198],[0.48561,0.60207],[0.48898,0.60221],[0.4922,0.60239],[0.49573,0.60263],[0.51499,0.60443],[0.51736,0.60472],[0.51814,0.60501],[0.51711,0.63084],[0.51573,0.63124],[0.51273,0.63157],[0.50874,0.63182],[0.47835,0.63327],[0.46954,0.63362],[0.38451,0.63692],[0.37908,0.63711],[0.3736,0.63719],[0.36825,0.63713],[0.36341,0.63695],[0.3594,0.63667],[0.35632,0.63634],[0.35396,0.636],[0.35201,0.63566],[0.35024,0.6353],[0.34849,0.63485],[0.34415,0.63359],[0.34041,0.63235],[0.34012,0.63191]]},{"floor":7,"poly":[[0.3385,0.57984],[0.33944,0.57964],[0.34298,0.57903],[0.34437,0.5789],[0.34666,0.57878],[0.34977,0.57867],[0.35355,0.57856],[0.35795,0.57846],[0.36308,0.57835],[0.36937,0.57823],[0.37806,0.57808],[0.40511,0.57772],[0.4319,0.57738],[0.44098,0.57731],[0.44806,0.57728],[0.45409,0.57729],[0.47469,0.57739],[0.4781,0.57741],[0.48138,0.57746],[0.48442,0.57752],[0.48725,0.5776],[0.49019,0.5777],[0.49377,0.57784],[0.51423,0.57887],[0.51701,0.57903],[0.51818,0.5792],[0.51814,0.60501],[0.51703,0.60531],[0.51418,0.60556],[0.51027,0.60575],[0.50604,0.60589],[0.48979,0.60638],[0.48462,0.60653],[0.3791,0.60938],[0.37369,0.60946],[0.36833,0.60944],[0.36331,0.60934],[0.3589,0.60918],[0.35522,0.60897],[0.3522,0.60875],[0.34977,0.60851],[0.34789,0.60823],[0.34647,0.60789],[0.34276,0.60698],[0.33978,0.60609]]},{"floor":8,"poly":[[0.33683,0.55359],[0.33799,0.55353],[0.34241,0.55338],[0.34361,0.55335],[0.34546,0.55332],[0.34799,0.55329],[0.35112,0.55326],[0.35474,0.55323],[0.35887,0.5532],[0.36369,0.55317],[0.36971,0.55313],[0.37817,0.55308],[0.40505,0.55297],[0.4317,0.55287],[0.44069,0.55285],[0.44772,0.55284],[0.45374,0.55284],[0.459,0.55284],[0.4636,0.55285],[0.4677,0.55286],[0.47148,0.55286],[0.47503,0.55287],[0.47832,0.55288],[0.48121,0.5529],[0.48368,0.55292],[0.49198,0.55302],[0.51282,0.5533],[0.51579,0.55335],[0.51723,0.5534],[0.51818,0.57625],[0.51818,0.5792],[0.51745,0.57937],[0.51501,0.57952],[0.51148,0.57965],[0.50755,0.57974],[0.50359,0.57982],[0.49963,0.5799],[0.49544,0.57997],[0.49071,0.58004],[0.37909,0.58168],[0.37386,0.58173],[0.36862,0.58174],[0.36355,0.5817],[0.35881,0.58163],[0.35451,0.58154],[0.35075,0.58142],[0.34772,0.58128],[0.34557,0.58112],[0.34424,0.58091],[0.34096,0.58037],[0.3385,0.57984]]},{"floor":9,"poly":[[0.3351,0.52731],[0.33744,0.52709],[0.34074,0.52685],[0.34243,0.52676],[0.34542,0.52669],[0.34967,0.52664],[0.35468,0.52661],[0.35986,0.52659],[0.36487,0.52658],[0.36965,0.52658],[0.37434,0.52659],[0.37905,0.52661],[0.49303,0.52719],[0.49826,0.52722],[0.50263,0.52726],[0.50629,0.5273],[0.50941,0.52735],[0.51209,0.52741],[0.51423,0.52747],[0.51548,0.52754],[0.51723,0.55045],[0.51723,0.5534],[0.51692,0.55344],[0.51504,0.55349],[0.51213,0.55353],[0.50874,0.55356],[0.50512,0.55359],[0.50124,0.55361],[0.4969,0.55364],[0.37907,0.55408],[0.37409,0.5541],[0.36908,0.5541],[0.36409,0.5541],[0.35914,0.55409],[0.35431,0.55407],[0.34986,0.55404],[0.34618,0.554],[0.34364,0.55395],[0.34221,0.55389],[0.33906,0.55374],[0.33683,0.55359]]},{"floor":10,"poly":[[0.33365,0.50103],[0.33641,0.50042],[0.34009,0.49981],[0.34216,0.49957],[0.34554,0.49939],[0.35018,0.49927],[0.35552,0.4992],[0.36084,0.49918],[0.36574,0.49919],[0.37024,0.4992],[0.37459,0.49922],[0.37903,0.49925],[0.38373,0.49929],[0.49403,0.50067],[0.49931,0.50075],[0.50357,0.50086],[0.5069,0.501],[0.50944,0.50116],[0.51136,0.50132],[0.51271,0.50149],[0.51337,0.50166],[0.51548,0.52458],[0.51548,0.52754],[0.51544,0.52761],[0.51392,0.52767],[0.51104,0.52774],[0.49067,0.52817],[0.48146,0.52835],[0.47881,0.52839],[0.47552,0.52842],[0.47176,0.52844],[0.46772,0.52845],[0.46341,0.52845],[0.45872,0.52845],[0.4535,0.52845],[0.44758,0.52845],[0.44068,0.52843],[0.43182,0.52839],[0.40528,0.52824],[0.37853,0.52807],[0.37023,0.528],[0.36442,0.52793],[0.34901,0.52775],[0.34608,0.52772],[0.34362,0.52768],[0.3417,0.52763],[0.34022,0.52758],[0.33891,0.52753],[0.33754,0.52747],[0.33614,0.5274],[0.3351,0.52731]]},{"floor":11,"poly":[[0.33265,0.47513],[0.33276,0.47475],[0.33618,0.47378],[0.34041,0.47279],[0.34287,0.47242],[0.34651,0.47215],[0.35131,0.47197],[0.35669,0.47189],[0.36192,0.47188],[0.37903,0.47196],[0.3837,0.47198],[0.38892,0.47204],[0.39489,0.47214],[0.4021,0.47228],[0.49469,0.47411],[0.49987,0.47426],[0.50392,0.47447],[0.50687,0.47472],[0.50884,0.475],[0.51004,0.47528],[0.51071,0.47555],[0.51093,0.47581],[0.51337,0.4987],[0.51337,0.50166],[0.5131,0.50183],[0.51172,0.502],[0.50922,0.50216],[0.48209,0.50385],[0.4795,0.50397],[0.47607,0.50406],[0.47205,0.50412],[0.46773,0.50414],[0.46325,0.50414],[0.45853,0.50413],[0.45341,0.50411],[0.44767,0.50407],[0.44096,0.504],[0.43224,0.50387],[0.40578,0.50347],[0.37907,0.50302],[0.37084,0.50281],[0.34615,0.50212],[0.343,0.50203],[0.34032,0.50191],[0.33822,0.50178],[0.33661,0.50163],[0.33531,0.50146],[0.33424,0.50127],[0.33365,0.50103]]},{"floor":12,"poly":[[0.33138,0.44945],[0.33166,0.449],[0.33263,0.44849],[0.33683,0.44717],[0.34166,0.44583],[0.34446,0.44534],[0.34815,0.44499],[0.35282,0.44476],[0.35796,0.44467],[0.38376,0.44464],[0.38916,0.44465],[0.39538,0.44472],[0.40281,0.44488],[0.41274,0.44514],[0.49487,0.44759],[0.49984,0.44782],[0.50364,0.44813],[0.50623,0.44851],[0.50773,0.44891],[0.50839,0.4493],[0.50857,0.44967],[0.51093,0.47286],[0.51093,0.47581],[0.51061,0.47607],[0.50957,0.47632],[0.50768,0.47658],[0.48296,0.47942],[0.48026,0.47964],[0.47661,0.4798],[0.47231,0.4799],[0.46775,0.47992],[0.46314,0.47989],[0.45845,0.47983],[0.45349,0.47975],[0.44798,0.47964],[0.44148,0.4795],[0.4329,0.47929],[0.40644,0.47862],[0.37969,0.4779],[0.34185,0.47643],[0.33849,0.47624],[0.33589,0.47601],[0.33415,0.47574],[0.33314,0.47545],[0.33265,0.47513]]},{"floor":13,"poly":[[0.33032,0.42401],[0.33034,0.42345],[0.33144,0.4229],[0.33329,0.42227],[0.33829,0.42062],[0.34368,0.41894],[0.34665,0.41835],[0.35018,0.41793],[0.35444,0.41765],[0.35909,0.41752],[0.38391,0.41722],[0.38951,0.41716],[0.39596,0.4172],[0.40358,0.41737],[0.41359,0.41772],[0.48875,0.42087],[0.49454,0.42115],[0.49923,0.42149],[0.50278,0.4219],[0.50512,0.42238],[0.50633,0.42289],[0.50669,0.42338],[0.50856,0.4467],[0.50857,0.44967],[0.50853,0.45],[0.50835,0.45032],[0.50784,0.45065],[0.5067,0.451],[0.50462,0.45142],[0.48593,0.45474],[0.48391,0.45507],[0.48095,0.45537],[0.47702,0.4556],[0.47248,0.45572],[0.46776,0.45573],[0.4631,0.45565],[0.4585,0.45551],[0.40717,0.4537],[0.38028,0.45273],[0.3404,0.45089],[0.33652,0.45062],[0.33361,0.45027],[0.33193,0.44987],[0.33138,0.44945]]},{"floor":14,"poly":[[0.32956,0.39816],[0.33018,0.39748],[0.33203,0.39682],[0.34614,0.39214],[0.34911,0.39145],[0.35225,0.39095],[0.35588,0.3906],[0.35989,0.3904],[0.38412,0.3897],[0.3899,0.38957],[0.39654,0.38958],[0.4043,0.38979],[0.41431,0.39024],[0.44372,0.39186],[0.47239,0.39347],[0.48158,0.39402],[0.48831,0.39445],[0.49375,0.39486],[0.49815,0.39529],[0.5015,0.39579],[0.50374,0.39635],[0.50491,0.39694],[0.50658,0.39935],[0.50696,0.39993],[0.50679,0.42499],[0.50645,0.42545],[0.50519,0.42602],[0.49922,0.42753],[0.49091,0.42952],[0.4891,0.42995],[0.4872,0.43037],[0.48476,0.43077],[0.48144,0.43114],[0.47726,0.43141],[0.47256,0.43154],[0.46777,0.43151],[0.46314,0.43136],[0.38075,0.42754],[0.34356,0.42565],[0.33891,0.42541],[0.33477,0.42504],[0.33177,0.42456],[0.33032,0.42401]]},{"floor":15,"poly":[[0.32956,0.39816],[0.32957,0.39521],[0.32978,0.37233],[0.33089,0.37154],[0.34865,0.36541],[0.35143,0.36462],[0.35402,0.36403],[0.3569,0.36356],[0.36019,0.36324],[0.36375,0.36303],[0.38436,0.36207],[0.39029,0.36192],[0.39704,0.36193],[0.40484,0.3622],[0.41479,0.36279],[0.44401,0.36479],[0.47239,0.36681],[0.4812,0.36758],[0.48753,0.36819],[0.49261,0.36872],[0.49677,0.36924],[0.50004,0.36979],[0.50236,0.37039],[0.50374,0.37102],[0.50723,0.37374],[0.50812,0.37446],[0.50696,0.39993],[0.5064,0.40066],[0.501,0.40254],[0.49516,0.40436],[0.49296,0.40501],[0.49078,0.40555],[0.48833,0.40604],[0.48534,0.4065],[0.48164,0.40689],[0.47726,0.40717],[0.47252,0.40728],[0.46777,0.40721],[0.46325,0.40698],[0.34236,0.40029],[0.33766,0.39996],[0.33352,0.39948],[0.33066,0.39886]]},{"floor":16,"poly":[[0.32978,0.37233],[0.32978,0.36938],[0.33092,0.34651],[0.33233,0.34564],[0.35081,0.33871],[0.35326,0.33781],[0.35522,0.3371],[0.35733,0.33649],[0.35995,0.33598],[0.36314,0.33559],[0.36672,0.33532],[0.37055,0.33509],[0.37469,0.33486],[0.37931,0.33462],[0.38459,0.33439],[0.39059,0.33426],[0.39736,0.33434],[0.40513,0.3347],[0.41496,0.33546],[0.44399,0.33785],[0.47207,0.34028],[0.48054,0.34129],[0.48652,0.34207],[0.49131,0.34273],[0.49532,0.34331],[0.49864,0.34388],[0.50123,0.34447],[0.50304,0.34509],[0.50421,0.34571],[0.50857,0.34817],[0.5097,0.34904],[0.50982,0.35011],[0.50812,0.37446],[0.50804,0.37536],[0.50301,0.37761],[0.4973,0.37978],[0.4949,0.38056],[0.49222,0.38118],[0.48912,0.38172],[0.48555,0.38219],[0.4815,0.38257],[0.47703,0.38282],[0.47237,0.38289],[0.46778,0.38278],[0.35969,0.37618],[0.34594,0.37529],[0.34138,0.37496],[0.3369,0.37452],[0.33303,0.37391],[0.33048,0.37315]]},{"floor":17,"poly":[[0.33092,0.34651],[0.33092,0.34356],[0.33277,0.3207],[0.33423,0.31977],[0.3571,0.30932],[0.35921,0.30859],[0.36219,0.30799],[0.36589,0.30756],[0.37004,0.30726],[0.37452,0.30705],[0.37939,0.30686],[0.38477,0.30673],[0.39076,0.3067],[0.39746,0.30688],[0.40511,0.30737],[0.41481,0.30831],[0.44365,0.31109],[0.47151,0.31392],[0.47973,0.31514],[0.49753,0.31798],[0.50053,0.31853],[0.50296,0.31911],[0.50481,0.31973],[0.50625,0.32038],[0.50757,0.32105],[0.50896,0.32178],[0.51036,0.32263],[0.51139,0.32365],[0.5114,0.32489],[0.50982,0.35011],[0.5049,0.35273],[0.49914,0.35522],[0.49641,0.35613],[0.49317,0.35682],[0.48943,0.35737],[0.48534,0.35781],[0.48104,0.35813],[0.4766,0.35832],[0.47214,0.35836],[0.46778,0.35822],[0.35872,0.35129],[0.35378,0.35092],[0.3493,0.35052],[0.34502,0.3501],[0.34082,0.34963],[0.33679,0.34904],[0.33339,0.34831],[0.33127,0.34743]]},{"floor":18,"poly":[[0.33277,0.3207],[0.33277,0.31775],[0.33502,0.29491],[0.33623,0.29393],[0.35629,0.28203],[0.35809,0.28106],[0.36104,0.28024],[0.36499,0.27967],[0.36953,0.27933],[0.37438,0.27918],[0.37946,0.27914],[0.38487,0.27918],[0.39077,0.27932],[0.39731,0.27965],[0.4048,0.28029],[0.44309,0.28452],[0.47082,0.28771],[0.5004,0.29251],[0.50351,0.29304],[0.50611,0.29367],[0.50817,0.2944],[0.5098,0.29521],[0.51115,0.29611],[0.51225,0.29712],[0.51287,0.29829],[0.5114,0.32489],[0.50635,0.32785],[0.50037,0.33067],[0.49727,0.33168],[0.49351,0.33241],[0.48922,0.33295],[0.48474,0.33332],[0.48032,0.33355],[0.47604,0.33368],[0.47187,0.33369],[0.46778,0.33357],[0.35779,0.32648],[0.3528,0.32602],[0.34843,0.32548],[0.34448,0.32489],[0.34078,0.32424],[0.33738,0.32351],[0.33458,0.32265],[0.3329,0.32169]]},{"floor":19,"poly":[[0.33502,0.29491],[0.33502,0.29196],[0.33728,0.26912],[0.33799,0.2681],[0.35505,0.25461],[0.3568,0.25342],[0.35991,0.25241],[0.36418,0.25172],[0.36912,0.25141],[0.37428,0.25138],[0.37951,0.25155],[0.38488,0.25181],[0.39061,0.25218],[0.39693,0.25269],[0.40425,0.25346],[0.4424,0.2581],[0.47013,0.26157],[0.50462,0.26687],[0.5079,0.26753],[0.51047,0.26837],[0.51226,0.26936],[0.51336,0.27045],[0.51391,0.27163],[0.51386,0.27292],[0.51287,0.29829],[0.51249,0.29967],[0.50711,0.30295],[0.5008,0.30607],[0.49735,0.30717],[0.49319,0.30792],[0.48854,0.30842],[0.48385,0.30871],[0.47947,0.30886],[0.47543,0.30893],[0.47159,0.30894],[0.46778,0.30888],[0.46389,0.30871],[0.36298,0.30211],[0.35705,0.30168],[0.3521,0.3011],[0.34795,0.30039],[0.3444,0.29961],[0.34131,0.29877],[0.3386,0.29789],[0.33642,0.29694],[0.3351,0.29593]]},{"floor":20,"poly":[[0.33728,0.26912],[0.33728,0.26618],[0.3392,0.24229],[0.33997,0.24114],[0.35364,0.22711],[0.35559,0.22574],[0.35898,0.22459],[0.3636,0.22386],[0.36887,0.2236],[0.37426,0.22375],[0.37954,0.22416],[0.3848,0.2247],[0.39031,0.2253],[0.3964,0.22599],[0.40356,0.22687],[0.44173,0.23178],[0.46958,0.23545],[0.50608,0.2406],[0.50989,0.24132],[0.5128,0.24232],[0.51455,0.24351],[0.51521,0.24481],[0.51386,0.27292],[0.51288,0.27442],[0.50702,0.278],[0.50037,0.2814],[0.49665,0.28256],[0.49229,0.28333],[0.48752,0.2838],[0.48284,0.28402],[0.47862,0.2841],[0.46778,0.28424],[0.46396,0.28422],[0.45982,0.2841],[0.45525,0.28386],[0.43458,0.28257],[0.36252,0.27735],[0.35664,0.27681],[0.35182,0.27609],[0.34792,0.2752],[0.34481,0.27422],[0.34231,0.2732],[0.34026,0.27219],[0.33862,0.27118],[0.33754,0.27015]]},{"floor":21,"poly":[[0.33919,0.24335],[0.33919,0.24041],[0.3392,0.23933],[0.33953,0.21516],[0.34031,0.21355],[0.35233,0.19959],[0.35468,0.19812],[0.35843,0.19692],[0.36334,0.1962],[0.36883,0.19604],[0.37431,0.19638],[0.37955,0.19704],[0.50763,0.21427],[0.51175,0.2151],[0.51477,0.21627],[0.51631,0.21768],[0.51641,0.21918],[0.51521,0.24481],[0.51502,0.24614],[0.51417,0.24753],[0.51246,0.24911],[0.50609,0.25296],[0.49913,0.25663],[0.49531,0.25786],[0.491,0.25865],[0.48636,0.25911],[0.48188,0.2593],[0.46396,0.25989],[0.45967,0.25995],[0.45488,0.25986],[0.44942,0.2596],[0.44283,0.25918],[0.43388,0.25855],[0.36237,0.25247],[0.35662,0.2518],[0.35197,0.25093],[0.34834,0.24987],[0.34562,0.24871],[0.34363,0.24754],[0.3421,0.24643],[0.34084,0.24539],[0.33981,0.24438]]},{"floor":22,"poly":[[0.33835,0.18912],[0.33844,0.18728],[0.34219,0.18234],[0.34796,0.17537],[0.34944,0.17371],[0.35137,0.17213],[0.35427,0.17066],[0.35838,0.16949],[0.36347,0.16885],[0.369,0.16881],[0.37443,0.16931],[0.509,0.18795],[0.51314,0.18893],[0.51605,0.19029],[0.51726,0.1919],[0.51641,0.21918],[0.51542,0.22064],[0.51371,0.2221],[0.51129,0.22372],[0.50445,0.22784],[0.4973,0.23178],[0.49357,0.23307],[0.48955,0.2339],[0.48528,0.2344],[0.46389,0.23577],[0.45943,0.236],[0.45442,0.23603],[0.44877,0.23582],[0.44211,0.23536],[0.43322,0.23459],[0.36949,0.22811],[0.36257,0.22739],[0.357,0.22657],[0.35255,0.22557],[0.34914,0.22438],[0.34669,0.22309],[0.34503,0.22182],[0.34044,0.2176],[0.33965,0.21646],[0.33953,0.21516]]}]}</script>
+<script>
+(() => {
+  "use strict";
+  const FRAMES = 200, FLY_END = 55, LAST = FRAMES - 1;
+  const ROOMS = [[55, 110], [110, 165], [165, 199]];
+  const HERO_W = 1920, HERO_H = 1080, FOCAL_X = 0.43;
+  const FILM_W = 1280, FILM_H = 720;
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const data = JSON.parse(document.getElementById("floorsData").textContent);
+  const SUITE = data.suite_floor;
+
+  const $ = (id) => document.getElementById(id);
+  const body = document.body;
+  if (!body.dataset.state) body.dataset.state = "tower";
+  const stage = $("stage"), svg = $("floorsSvg"), canvas = $("film");
+  const ctx = canvas.getContext("2d");
+
+  // ---------- floor categories ----------
+  function floorInfo(n) {
+    if (n >= 19) return { type: "الجناح الملكي", meta: "<bdi>260 م²</bdi> · غرفتا نوم · تراس خاص" };
+    if (n >= 10) return { type: "جناح بإطلالة بحرية", meta: "<bdi>140 م²</bdi> · صالة وغرفة نوم وحمام" };
+    return { type: "غرفة ديلوكس", meta: "<bdi>52 م²</bdi> · سرير كينج · شرفة" };
+  }
+
+  // ---------- floor polygons ----------
+  const NS = "http://www.w3.org/2000/svg";
+  const paths = [];
+  data.floors.forEach((f) => {
+    const p = document.createElementNS(NS, "path");
+    p.setAttribute("d", "M" + f.poly.map(([x, y]) => `${(x * HERO_W).toFixed(1)},${(y * HERO_H).toFixed(1)}`).join("L") + "Z");
+    p.dataset.floor = f.floor;
+    if (f.floor === SUITE) p.classList.add("suite");
+    const t = document.createElementNS(NS, "title");
+    t.textContent = `الدور ${f.floor}`;
+    p.appendChild(t);
+    svg.appendChild(p);
+    paths[f.floor] = p;
+  });
+  const MAXF = data.floors.length || 22;
+
+  let floor = SUITE;
+  function setFloor(n) {
+    floor = Math.max(1, Math.min(MAXF, n));
+    paths.forEach((p, i) => p && p.classList.toggle("on", i === floor));
+    $("fcNum").textContent = floor;
+    const info = floorInfo(floor);
+    $("fcType").textContent = info.type;
+    $("fcMeta").innerHTML = info.meta;
+    $("floorSel").value = String(floor);
+  }
+  for (let i = 1; i <= MAXF; i++) {
+    const o = document.createElement("option");
+    o.value = String(i); o.textContent = `الدور ${i}`;
+    $("floorSel").appendChild(o);
+  }
+  const coarse = matchMedia("(hover: none)").matches;
+  svg.addEventListener("pointerover", (e) => {
+    const f = e.target.dataset && e.target.dataset.floor;
+    if (f && !coarse && body.dataset.state === "tower") setFloor(+f);
+  });
+  svg.addEventListener("click", (e) => {
+    const f = e.target.dataset && e.target.dataset.floor;
+    if (!f || body.dataset.state !== "tower") return;
+    if (coarse && +f !== floor) { setFloor(+f); return; }   // first tap selects on touch
+    setFloor(+f); enter();
+  });
+  $("upBtn").onclick = () => setFloor(floor + 1);
+  $("downBtn").onclick = () => setFloor(floor - 1);
+  $("enterBtn").onclick = () => enter();
+  $("tourBtn").onclick = () => enter();
+  $("backBtn").onclick = () => leave();
+  $("home").onclick = (e) => { e.preventDefault(); if (body.dataset.state === "tour") leave(); };
+  addEventListener("keydown", (e) => {
+    if (body.dataset.state === "tower") {
+      if (e.key === "ArrowUp") { e.preventDefault(); setFloor(floor + 1); }
+      if (e.key === "ArrowDown") { e.preventDefault(); setFloor(floor - 1); }
+      if (e.key === "Enter" && e.target === document.body) enter();
+    } else if (body.dataset.state === "tour" && e.key === "Escape") leave();
+  });
+
+  // ---------- cover layout for the tower stage ----------
+  function layoutStage() {
+    const vw = innerWidth, vh = innerHeight;
+    const s = Math.max(vw / HERO_W, vh / HERO_H);
+    const w = HERO_W * s, h = HERO_H * s;
+    const left = Math.min(0, Math.max(vw - w, vw / 2 - FOCAL_X * w));
+    stage.style.width = w + "px"; stage.style.height = h + "px";
+    stage.style.left = left + "px"; stage.style.top = (vh - h) / 2 + "px";
+  }
+
+  // ---------- frames ----------
+  const imgs = new Array(FRAMES);
+  const src = (i) => `assets/frames/f_${String(i).padStart(3, "0")}.webp`;
+  function load(i) {
+    return new Promise((res) => {
+      const im = new Image();
+      im.onload = () => { imgs[i] = im; res(); };
+      im.onerror = () => res();
+      im.src = src(i);
+    });
+  }
+  async function loadRange(a, b, lanes = 6) {
+    let next = a;
+    const lane = async () => { while (next <= b) { const i = next++; if (!imgs[i]) await load(i); } };
+    await Promise.all(Array.from({ length: lanes }, lane));
+  }
+  let flyLoaded = null;
+  function startLoading() {
+    if (flyLoaded) return flyLoaded;
+    flyLoaded = loadRange(0, FLY_END);
+    flyLoaded.then(() => loadRange(FLY_END + 1, LAST));
+    return flyLoaded;
+  }
+  const countLoaded = (a, b) => { let n = 0; for (let i = a; i <= b; i++) if (imgs[i]) n++; return n; };
+
+  function nearest(i) {
+    for (let d = 0; d < FRAMES; d++) {
+      if (imgs[i - d]) return imgs[i - d];
+      if (imgs[i + d]) return imgs[i + d];
+    }
+    return null;
+  }
+  function sizeCanvas() {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = Math.round(innerWidth * dpr);
+    canvas.height = Math.round(innerHeight * dpr);
+    drawn = -1;
+  }
+  function cover(im, alpha) {
+    const W = canvas.width, H = canvas.height;
+    const s = Math.max(W / FILM_W, H / FILM_H);
+    const w = FILM_W * s, h = FILM_H * s;
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(im, (W - w) / 2, (H - h) / 2, w, h);
+  }
+  let drawn = -1;
+  function draw(f) {
+    if (Math.abs(f - drawn) < 0.002) return;
+    const i = Math.floor(f), t = f - i;
+    const a = nearest(i);
+    if (!a) return;
+    cover(a, 1);
+    const b = imgs[Math.min(i + 1, LAST)];
+    if (b && t > 0.02) cover(b, t);
+    ctx.globalAlpha = 1;
+    drawn = f;
+  }
+
+  // ---------- enter / leave ----------
+  const badge = $("flyBadge");
+  let busy = false;
+  function playFrames(from, to, fps) {
+    return new Promise((res) => {
+      if (reduceMotion) { draw(to); return res(); }
+      const dur = Math.abs(to - from) / fps * 1000;
+      const t0 = performance.now();
+      const step = (now) => {
+        const k = Math.min(1, (now - t0) / dur);
+        const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        draw(from + (to - from) * e);
+        if (k < 1) requestAnimationFrame(step); else res();
+      };
+      requestAnimationFrame(step);
+    });
+  }
+  function centroid(n) {
+    const f = data.floors[n - 1];
+    if (!f) return [0.45, 0.5];
+    const xs = f.poly.map((p) => p[0]), ys = f.poly.map((p) => p[1]);
+    return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+  }
+  async function enter() {
+    if (busy || body.dataset.state !== "tower") return;
+    busy = true;
+    body.dataset.state = "flying";
+    badge.hidden = false;
+    const ready = startLoading();
+    if (countLoaded(0, FLY_END) < FLY_END + 1) {
+      const tick = setInterval(() => {
+        badge.textContent = `جارٍ تجهيز الجولة ${Math.round(countLoaded(0, FLY_END) / (FLY_END + 1) * 100)}٪`;
+      }, 150);
+      await ready;
+      clearInterval(tick);
+    }
+    badge.textContent = `الدور ${floor} · جارٍ الدخول`;
+    drawn = -1; draw(0);
+    const [cx, cy] = centroid(floor);
+    stage.style.transformOrigin = `${cx * 100}% ${cy * 100}%`;
+    const zoom = stage.animate(
+      [{ transform: "scale(1)", opacity: 1, offset: 0 }, { opacity: 0.9, offset: 0.35 }, { transform: "scale(2.4)", opacity: 0, offset: 0.72 }, { transform: "scale(2.4)", opacity: 0, offset: 1 }],
+      { duration: reduceMotion ? 1 : 1100, easing: "cubic-bezier(.55,0,.75,.4)", fill: "forwards" });
+    await zoom.finished;
+    await playFrames(0, FLY_END, 26);
+    badge.hidden = true;
+    body.dataset.state = "tour";
+    scrollTo(0, 0);
+    current = target = FLY_END;
+    busy = false;
+    loop();
+  }
+  async function leave() {
+    if (busy || body.dataset.state !== "tour") return;
+    busy = true;
+    const from = current;
+    body.dataset.state = "flying";
+    scrollTo(0, 0);
+    badge.hidden = false;
+    badge.textContent = "العودة للبرج";
+    if (from > FLY_END) await playFrames(from, FLY_END, 90);
+    await playFrames(FLY_END, 0, 40);
+    const back = stage.animate(
+      [{ transform: "scale(2.4)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }],
+      { duration: reduceMotion ? 1 : 900, easing: "cubic-bezier(.25,.6,.35,1)", fill: "forwards" });
+    await back.finished;
+    badge.hidden = true;
+    body.dataset.state = "tower";
+    busy = false;
+  }
+
+  // ---------- scroll-scrubbed tour ----------
+  const roomEls = [...document.querySelectorAll(".room")];
+  const navBtns = [];
+  const nav = document.createElement("div");
+  nav.className = "rooms-nav";
+  ["الصالة", "غرفة النوم", "الحمام"].forEach((label, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = label;
+    b.onclick = () => {
+      const top = roomEls[i].getBoundingClientRect().top + scrollY;
+      scrollTo({ top: i === 0 ? 0 : top - innerHeight * 0.5 + 4, behavior: reduceMotion ? "auto" : "smooth" });
+    };
+    nav.appendChild(b); navBtns.push(b);
+  });
+  const tourUi = document.createElement("div");
+  tourUi.className = "tour-ui";
+  tourUi.appendChild(nav);
+  document.querySelector(".app").appendChild(tourUi);
+
+  let current = FLY_END, target = FLY_END, running = false;
+  // each room's scroll span (from when its card reaches mid-screen) maps onto its frame range
+  let activeRoom = -1;
+  const bookEl = document.getElementById("book");
+  function targetFromScroll() {
+    const y = scrollY, vh = innerHeight;
+    const tops = roomEls.map((el) => el.getBoundingClientRect().top + y);
+    const last = roomEls.length - 1;
+    tourUi.classList.toggle("away", bookEl.getBoundingClientRect().top < vh * 0.7);
+    for (let i = 0; i <= last; i++) {
+      const start = i === 0 ? 0 : tops[i] - vh * 0.5;
+      const end = i < last ? tops[i + 1] - vh * 0.5 : tops[last] + roomEls[last].offsetHeight - vh;
+      if (y < end || i === last) {
+        const k = Math.max(0, Math.min(1, (y - start) / (end - start)));
+        if (i !== activeRoom) {
+          activeRoom = i;
+          navBtns.forEach((b, j) => b.setAttribute("aria-current", String(j === i)));
+        }
+        return ROOMS[i][0] + (ROOMS[i][1] - ROOMS[i][0]) * k;
+      }
+    }
+    return LAST;
+  }
+  function loop() {
+    if (running) return;
+    running = true;
+    const tick = () => {
+      if (body.dataset.state !== "tour") { running = false; return; }
+      target = targetFromScroll();
+      current += (target - current) * (reduceMotion ? 1 : 0.14);
+      if (Math.abs(target - current) < 0.01) current = target;
+      draw(current);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  // ---------- booking ----------
+  const today = new Date();
+  const iso = (d) => d.toISOString().slice(0, 10);
+  $("checkIn").min = iso(today);
+  $("checkOut").min = iso(new Date(today.getTime() + 864e5));
+  $("bookForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const msg = $("formMsg");
+    const old = f.querySelector(".summary");
+    if (old) old.remove();
+    const a = f.checkIn.value, b = f.checkOut.value;
+    if (!a || !b || !f.name.value.trim() || !f.phone.value.trim()) {
+      msg.textContent = "أكمل التاريخين والاسم ورقم الجوال لعرض الملخص.";
+      return;
+    }
+    const nights = Math.round((new Date(b) - new Date(a)) / 864e5);
+    if (nights < 1) { msg.textContent = "تاريخ المغادرة لازم يكون بعد تاريخ الوصول."; return; }
+    const box = document.createElement("div");
+    box.className = "summary";
+    const h = document.createElement("h3");
+    h.textContent = `${f.name.value.trim()}، هذا ملخص طلبك`;
+    const p = document.createElement("p");
+    p.textContent = `جناح بإطلالة بحرية · الدور ${f.floor.value} · ${nights} ليالٍ · ${f.guests.value} ضيوف · الإجمالي التقريبي $${nights * 420}. الطلب لم يُرسل: اربط النموذج بواتساب أو بريد الفندق لاستقباله.`;
+    box.append(h, p);
+    msg.before(box);
+    msg.textContent = "";
+  });
+  $("bookTop").addEventListener("click", (e) => {
+    if (body.dataset.state !== "tour") {
+      e.preventDefault();
+      enter().then(() => $("book").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth" }));
+    }
+  });
+
+  // ---------- boot ----------
+  addEventListener("resize", () => { layoutStage(); sizeCanvas(); draw(body.dataset.state === "tour" ? current : 0); });
+  layoutStage(); sizeCanvas(); setFloor(SUITE);
+  const hero = $("heroImg");
+  const reveal = () => { $("loader").classList.add("done"); setTimeout(startLoading, 300); };
+  if (hero.complete) reveal(); else { hero.addEventListener("load", reveal); hero.addEventListener("error", reveal); }
+})();
+</script>
+</body>
+</html>
