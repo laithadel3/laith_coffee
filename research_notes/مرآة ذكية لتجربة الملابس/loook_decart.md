@@ -2,6 +2,11 @@
 
 Verification date for every fact and link below: 2026-12-01, unless a different check date is given. "Unconfirmed / غير مؤكد" means no published source was found. Vendor marketing claims are labelled [VENDOR CLAIM]. Facts measured or inspected by the researcher (code, video files, HTTP headers) are labelled [VERIFIED BY INSPECTION].
 
+Link check (2026-12-01): every cited URL returned HTTP 200 except these:
+- github.com links returned 403 to the sandbox's curl. The tryon-examples repository itself was cloned successfully and inspected.
+- timesofisrael.com returned 403 to curl, but the article loaded via WebFetch.
+- decart.ai/publications/mirage returned 404. It is no longer cited as a live link.
+
 ## 1. What the Auganix article and loook.ai actually claim, with dates
 
 ### Takeaway
@@ -281,7 +286,7 @@ Decart is an Israeli-founded real-time generative video and world-model company,
 
 ### Takeaway
 Decart's headline claims, all [VENDOR CLAIM]:
-- MirageLSD (2025): 24 fps with under 40 ms per frame
+- MirageLSD (July 2025): 24 fps with under 40 ms per frame according to Decart, but eWeek reported 20 fps at 768×432 with about 100 ms end-to-end
 - Lucy 2.0 (January 2026): "30fps 1080p… near-zero latency", pure diffusion, no 3D/depth
 - Lucy 2.5 (July 2026): 1080p, 30 fps, "near-zero latency"
 
