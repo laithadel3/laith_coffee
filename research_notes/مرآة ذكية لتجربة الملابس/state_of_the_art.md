@@ -1,6 +1,6 @@
 # State of the Art (as of 2026-12-01): Real-Time Virtual Try-On, AI Smart Mirrors, Video VTON, Generative Fitting Rooms, Real-Time Video Diffusion, AR Clothing Try-On, Garment Transfer, Real-Time Cloth Simulation
 
-Verification date for all links and facts: 2026-12-01. arXiv metadata (titles, first-submission dates, abstracts) was pulled from the arXiv API (export.arxiv.org) on that date. Project pages, docs and articles were checked for HTTP 200 on that date. Exceptions: `decart.ai/publications/mirage` returned 404. GitHub URLs returned 403 to plain curl (rate limiting), but the Self-Forcing, StreamDiffusionV2 and SAM 2 READMEs loaded through a fetch tool.
+Verification date for all links and facts: 2026-12-01. arXiv metadata (titles, first-submission dates, abstracts) was pulled from the arXiv API (export.arxiv.org) on that date. Project pages, docs and articles were checked for HTTP 200 on that date. Exceptions: `decart.ai/publications/mirage` returned 404. GitHub URLs returned 403 to plain curl (rate limiting), but the Self-Forcing, StreamDiffusionV2 and SAM 2 READMEs loaded through a fetch tool. TechCrunch and Retail Gazette returned 403 to automated checks (bot blocking). They are cited from search-engine listings and are backed by a second source that loaded.
 
 Tags used below:
 - Output type: **[LIVE]** means live or streaming generation, frame by frame as input arrives. **[OFFLINE-VIDEO]** means whole-clip or batch video generation. **[IMAGE]** means still images.
